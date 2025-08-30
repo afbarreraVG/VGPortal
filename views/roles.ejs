@@ -1,0 +1,506 @@
+
+<div class="d-flex">
+    <%- include('partials/sidebar', { user: user }) %>
+    <main class="p-4 w-100">
+        <div class="container mt-4">
+    <h2>Administración de Roles y Tarifas</h2>
+    <div class="card mb-4">
+        <div class="card-body">
+            <form class="row g-3" method="GET" action="/roles">
+                <div class="col-md-3">
+                    <label for="fRole" class="form-label">Buscar rol</label>
+                    <input id="fRole" name="fRole" class="form-control" placeholder="Ej. Desarrollador" />
+                </div>
+                <div class="col-md-2">
+                    <label for="fYear" class="form-label">Año</label>
+                    <select id="fYear" name="fYear" class="form-select">
+                        <option value="">Todos</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="fCurrency" class="form-label">Moneda</label>
+                    <select id="fCurrency" name="fCurrency" class="form-select">
+                        <option value="">Todas</option>
+                        <option value="COP">COP</option>
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="fStatus" class="form-label">Estado</label>
+                    <select id="fStatus" name="fStatus" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="Activo">Activo</option>
+                        <option value="Inactivo">Inactivo</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="reset" class="btn btn-secondary">Limpiar</button>
+                    <button type="submit" class="btn btn-primary">Filtrar</button>
+                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevoRol">＋ Crear nuevo</button>
+                    <button type="button" class="btn btn-outline-dark">Exportar CSV</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Año</th>
+                        <th>Moneda</th>
+                        <th>Costo hora</th>
+                        <th>Última actualización</th>
+                        <th style="text-align:center;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody">
+                    <% if (roles && roles.length > 0) { %>
+                        <% roles.forEach(function(rol, idx) { %>
+                            <% var id = rol._id ? rol._id : 'noadmin_' + idx; %>
+                            <tr>
+                                <td><%= rol.nombre %></td>
+                                <td><%= rol.estado %></td>
+                                <td><!-- Año --></td>
+                                <td><!-- Moneda --></td>
+                                <td><!-- Costo hora --></td>
+                                <td><%= rol.updated_at ? rol.updated_at.toLocaleString() : '' %></td>
+                                <td>
+                                    <a href="/roles/<%= id %>" class="btn btn-sm btn-info">Ver</a>
+                                    <button type="button" class="btn btn-sm btn-warning edit-btn" data-id="<%= id %>" data-nombre="<%= rol.nombre %>" data-descripcion="<%= rol.descripcion %>" data-centro_costo="<%= rol.centro_costo %>" data-bs-toggle="modal" data-bs-target="#modalEditarRol">Editar</button>
+                                    <% if (!rol.deleted_at) { %>
+                                        <form method="POST" action="/roles/delete/<%= id %>" style="display:inline-block" onsubmit="return confirm('¿Seguro que deseas eliminar este rol?');">
+                                            <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                                        </form>
+                                    <% } else { %>
+                                        <form method="POST" action="/roles/restore/<%= id %>" style="display:inline-block">
+                                            <button type="submit" class="btn btn-sm btn-secondary">Restaurar</button>
+                                        </form>
+                                    <% } %>
+                                    <% if (rol.estado === 'Activo') { %>
+                                        <form method="POST" action="/roles/toggle/<%= id %>" style="display:inline-block">
+                                            <input type="hidden" name="estado" value="Inactivo">
+                                            <button type="submit" class="btn btn-sm btn-outline-dark">Inactivar</button>
+                                        </form>
+                                    <% } else { %>
+                                        <form method="POST" action="/roles/toggle/<%= id %>" style="display:inline-block">
+                                            <input type="hidden" name="estado" value="Activo">
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Activar</button>
+                                        </form>
+                                    <% } %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } else { %>
+                        <tr><td colspan="7">No hay roles para mostrar.</td></tr>
+                    <% } %>
+                </tbody>
+            </table>
+                                    </div>
+                                    <div class="footer">
+                                        <div class="hint" id="resultCount">0 registros</div>
+                                        <div class="hint">Doble clic en "Costo hora" para edición rápida. Use "Crear nuevo" para añadir un rol o una tarifa por año.</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <dialog id="modal" class="modal">
+                                <form id="modalForm" autocomplete="off">
+                                    <header>
+                                        <strong id="modalTitle">Crear nuevo</strong>
+                                    </header>
+                                    <main>
+                                        <label>Rol
+                                            <input id="mRole" class="inline-input" placeholder="Ej. QA" />
+                                        </label>
+                                        <label>Año
+                                            <input id="mYear" type="number" min="2000" max="2100" class="inline-input" />
+                                        </label>
+                                        <label>Moneda
+                                            <select id="mCurrency" class="inline-input">
+                                                <option value="">Selecciona</option>
+                                                <option value="COP">COP</option>
+                                                <option value="USD">USD</option>
+                                                <option value="EUR">EUR</option>
+                                            </select>
+                                        </label>
+                                        <label>Costo hora
+                                            <input id="mRate" type="number" min="0" step="0.01" class="inline-input" />
+                                        </label>
+                                        <label>Estado
+                                            <select id="mStatus" class="inline-input">
+                                                <option value="Activo">Activo</option>
+                                                <option value="Inactivo">Inactivo</option>
+                                            </select>
+                                        </label>
+                                        <span class="hint">La combinación Rol + Año debe ser única.</span>
+                                    </main>
+                                    <footer>
+                                        <button class="btn" id="modalCancel" type="button">Cancelar</button>
+                                        <button class="btn btn-primary" id="modalSave" type="button">Guardar</button>
+                                    </footer>
+                                </form>
+                            </dialog>
+
+                                </main>
+                            </div>
+                            // Puedes copiar el JS del ejemplo y adaptar los handlers para CRUD si lo deseas
+                            </script>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label>Nombre</label>
+                                        <input type="text" name="nombre" class="form-control" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label>Descripción</label>
+                                        <input type="text" name="descripcion" class="form-control">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label>Centro de costo</label>
+                                        <input type="text" name="centro_costo" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-success">Crear Rol</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Editar Rol -->
+                <div class="modal fade" id="modalEditarRol" tabindex="-1" aria-labelledby="modalEditarRolLabel" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form id="formEditarRol" method="POST">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="modalEditarRolLabel">Editar Rol</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <input type="hidden" name="id" id="edit-id">
+                                    <div class="mb-3">
+                                        <label>Nombre</label>
+                                        <input type="text" name="nombre" id="edit-nombre" class="form-control" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label>Descripción</label>
+                                        <input type="text" name="descripcion" id="edit-descripcion" class="form-control">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label>Centro de costo</label>
+                                        <input type="text" name="centro_costo" id="edit-centro_costo" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-warning">Guardar Cambios</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Estado</th>
+                    <th>Total Tarifas</th>
+                    <th>Última Actualización</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (roles && roles.length > 0) { %>
+                    <% roles.forEach(function(rol, idx) { %>
+                        <% var id = rol._id ? rol._id : 'noadmin_' + idx; %>
+                        <tr>
+                            <td><%= rol.nombre %></td>
+                            <td><%= rol.estado %></td>
+                            <td><%= rol.tarifas ? rol.tarifas.length : 0 %></td>
+                            <td><%= rol.updated_at ? rol.updated_at.toLocaleString() : '' %></td>
+                            <td>
+                                <a href="/roles/<%= id %>" class="btn btn-sm btn-info">Ver</a>
+                                <button type="button" class="btn btn-sm btn-warning edit-btn" data-id="<%= id %>" data-nombre="<%= rol.nombre %>" data-descripcion="<%= rol.descripcion %>" data-centro_costo="<%= rol.centro_costo %>" data-bs-toggle="modal" data-bs-target="#modalEditarRol">Editar</button>
+                                <% if (!rol.deleted_at) { %>
+                                    <form method="POST" action="/roles/delete/<%= id %>" style="display:inline-block" onsubmit="return confirm('¿Seguro que deseas eliminar este rol?');">
+                                        <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                                    </form>
+                                <% } else { %>
+                                    <form method="POST" action="/roles/restore/<%= id %>" style="display:inline-block">
+                                        <button type="submit" class="btn btn-sm btn-secondary">Restaurar</button>
+                                    </form>
+                                <% } %>
+                                <% if (rol.estado === 'Activo') { %>
+                                    <form method="POST" action="/roles/toggle/<%= id %>" style="display:inline-block">
+                                        <input type="hidden" name="estado" value="Inactivo">
+                                        <button type="submit" class="btn btn-sm btn-outline-dark">Inactivar</button>
+                                    </form>
+                                <% } else { %>
+                                    <form method="POST" action="/roles/toggle/<%= id %>" style="display:inline-block">
+                                        <input type="hidden" name="estado" value="Activo">
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Activar</button>
+                                    </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% }); %>
+                <% } else { %>
+                    <tr><td colspan="5">No hay roles para mostrar.</td></tr>
+                <% } %>
+            </tbody>
+        </table>
+    </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Datos de roles para JS
+    // Aquí va la lógica JS para filtros, modal, edición, etc.
+</script>
+                            .modal header, .modal footer { padding:14px 18px; border-bottom:1px solid var(--border); }
+                            .modal footer { border-top:1px solid var(--border); border-bottom:none; display:flex; justify-content:flex-end; gap:10px; }
+                            .modal main { padding:18px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+                            .hint { font-size:12px; color:var(--muted); }
+                            .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="wrap">
+                            <div class="card" role="region" aria-label="Administración de Roles y Tarifas">
+                                <div class="card-header">
+                                    <%- include('partials/sidebar', { user: user }) %>
+                                            </select>
+                                        </div>
+                                        <button class="btn" id="clearFilters">Limpiar</button>
+                                        <button class="btn" id="applyFilters">Filtrar</button>
+                                        <button class="btn btn-primary" id="createRole">＋ Crear nuevo</button>
+                                        <button class="btn btn-ghost" id="exportCsv">Exportar CSV</button>
+                                    </div>
+                                </div>
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Rol</th>
+                                                <th>Año</th>
+                                                <th>Moneda</th>
+                                                <th>Costo hora</th>
+                                                <th>Última actualización</th>
+                                                <th>Estado</th>
+                                                <th style="text-align:center;">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbody">
+                                            <!-- filas dinámicas -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="footer">
+                                    <div class="hint" id="resultCount">0 registros</div>
+                                    <div class="hint">Doble clic en "Costo hora" para edición rápida. Use "Crear nuevo" para añadir un rol o una tarifa por año.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <dialog id="modal" class="modal">
+                            <form method="dialog">
+                                <header>
+                                    <strong id="modalTitle">Crear nuevo</strong>
+                                </header>
+                                <main>
+                                    <label>Rol
+                                        <input id="mRole" class="inline-input" placeholder="Ej. QA" required />
+                                    </label>
+                                    <label>Año
+                                        <input id="mYear" type="number" min="2000" max="2100" class="inline-input" required />
+                                    </label>
+                                    <label>Moneda
+                                        <select id="mCurrency" class="inline-input" required>
+                                            <option value="COP">COP</option>
+                                            <option value="USD">USD</option>
+                                            <option value="EUR">EUR</option>
+                                        </select>
+                                    </label>
+                                    <label>Costo hora
+                                        <input id="mRate" type="number" min="0" step="0.01" class="inline-input" required />
+                                    </label>
+                                    <label>Estado
+                                        <select id="mStatus" class="inline-input" required>
+                                            <option>Activo</option>
+                                            <option>Inactivo</option>
+                                        </select>
+                                    </label>
+                                    <span class="hint">La combinación Rol + Año debe ser única.</span>
+                                </main>
+                                <footer>
+                                    <button class="btn" id="modalCancel" type="button">Cancelar</button>
+                                    <button class="btn btn-primary" id="modalSave" type="button">Guardar</button>
+                                </footer>
+                            </form>
+                        </dialog>
+                        <script>
+                        // --- MODAL UX Mejorado + CRUD conectado ---
+                        const modal = document.getElementById('modal');
+                        const form = document.getElementById('modalForm');
+                        const btnCancel = document.getElementById('modalCancel');
+                        const btnSave = document.getElementById('modalSave');
+                        let dirty = false;
+                        let editId = null;
+
+                        function resetModal() {
+                            form.reset();
+                            dirty = false;
+                            editId = null;
+                            document.getElementById('modalTitle').textContent = 'Crear nuevo';
+                        }
+
+                        function setDirty() { dirty = true; }
+                        form.querySelectorAll('input,select').forEach(el => {
+                            el.addEventListener('input', setDirty);
+                            el.addEventListener('change', setDirty);
+                        });
+
+                        function closeModal(force=false) {
+                            if (dirty && !force) {
+                                if (!confirm('Tienes cambios sin guardar. ¿Deseas cerrar sin guardar?')) return;
+                            }
+                            modal.close();
+                            resetModal();
+                        }
+
+                        btnCancel.onclick = () => closeModal();
+
+                        btnSave.onclick = async () => {
+                            // Validación manual
+                            const role = form.mRole.value.trim();
+                            const year = parseInt(form.mYear.value, 10);
+                            const currency = form.mCurrency.value;
+                            const rate = parseFloat(form.mRate.value);
+                            const status = form.mStatus.value;
+                            if (!role) return alert('El campo Rol es obligatorio.');
+                            if (!year || year < 2000 || year > 2100) return alert('Año inválido.');
+                            if (!currency) return alert('Moneda requerida.');
+                            if (isNaN(rate) || rate < 0) return alert('Costo hora debe ser mayor o igual a 0.');
+                            // Validación de combinación única Rol+Año
+                            const exists = window.data.find(r => r.rol === role && r.anio === year && (!editId || r._id !== editId));
+                            if (exists) return alert('Ya existe un registro con ese Rol y Año.');
+                            // Persistencia AJAX
+                            const payload = { rol: role, anio: year, moneda: currency, costo_hora: rate, estado: status };
+                            let url = '/roles/create';
+                            let method = 'POST';
+                            if (editId) { url = '/roles/edit/' + editId; }
+                            const res = await fetch(url, {
+                                method,
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload)
+                            });
+                            if (res.ok) {
+                                dirty = false;
+                                modal.close();
+                                resetModal();
+                                location.reload();
+                            } else {
+                                alert('Error al guardar.');
+                            }
+                        };
+
+                        // Cerrar con clic fuera (backdrop)
+                        modal.addEventListener('click', e => {
+                            if (e.target === modal) closeModal();
+                        });
+
+                        // Cerrar con Esc
+                        modal.addEventListener('keydown', e => {
+                            if (e.key === 'Escape') closeModal();
+                        });
+
+                        // Al abrir modal, resetear estado dirty
+                        modal.addEventListener('show', resetModal);
+                        modal.addEventListener('open', resetModal);
+
+                        // Para abrir el modal desde botón Crear nuevo
+                        document.getElementById('createRole').onclick = () => {
+                            modal.showModal();
+                            resetModal();
+                        };
+
+                        // Edición rápida y acciones
+                        document.querySelectorAll('.link[data-action="edit"]').forEach(btn => {
+                            btn.onclick = () => {
+                                const row = window.data.find(r => r._id === btn.dataset.id);
+                                if (!row) return;
+                                form.mRole.value = row.rol;
+                                form.mYear.value = row.anio;
+                                form.mCurrency.value = row.moneda;
+                                form.mRate.value = row.costo_hora;
+                                form.mStatus.value = row.estado;
+                                editId = row._id;
+                                document.getElementById('modalTitle').textContent = 'Editar';
+                                modal.showModal();
+                                dirty = false;
+                            };
+                        });
+
+                        document.querySelectorAll('.link[data-action="delete"]').forEach(btn => {
+                            btn.onclick = async () => {
+                                if (!confirm('¿Seguro que deseas eliminar este registro?')) return;
+                                const res = await fetch('/roles/delete/' + btn.dataset.id, { method: 'POST' });
+                                if (res.ok) location.reload();
+                                else alert('Error al eliminar.');
+                            };
+                        });
+
+                        document.querySelectorAll('.link[data-action="restore"]').forEach(btn => {
+                            btn.onclick = async () => {
+                                const res = await fetch('/roles/restore/' + btn.dataset.id, { method: 'POST' });
+                                if (res.ok) location.reload();
+                                else alert('Error al restaurar.');
+                            };
+                        });
+                        </script>
+                    </body>
+                    </html>
+                        '<td>' + statusBadge(row.estado) + '</td>' +
+                        '<td><div class="actions"><span class="link" data-action="edit" data-id="' + (row._id || row.nombre) + '">Editar</span><span class="link" data-action="delete" data-id="' + (row._id || row.nombre) + '">Eliminar</span></div></td>';
+                    tbody.appendChild(tr);
+                    count++;
+                }
+            }
+            resultCount.textContent = count + ' registro' + (count!==1?'s':'');
+        }
+        renderRows(data);
+    // --- Modal Nuevo Rol ---
+    const modalNuevoRol = document.getElementById('modalNuevoRol');
+    const formNuevoRol = modalNuevoRol ? modalNuevoRol.querySelector('form') : null;
+    let nuevoRolDirty = false;
+    if (formNuevoRol) {
+        // Marcar dirty al cambiar cualquier campo
+        formNuevoRol.querySelectorAll('input,textarea,select').forEach(el => {
+            el.addEventListener('input', () => { nuevoRolDirty = true; });
+            el.addEventListener('change', () => { nuevoRolDirty = true; });
+        });
+        // Reset dirty al abrir
+        modalNuevoRol.addEventListener('show.bs.modal', () => { nuevoRolDirty = false; });
+        // Cancelar/cerrar con confirmación si dirty
+        modalNuevoRol.addEventListener('hide.bs.modal', e => {
+            if (nuevoRolDirty && !confirm('Tienes cambios sin guardar. ¿Deseas cerrar sin guardar?')) {
+                e.preventDefault();
+            }
+        });
+        // Validación y submit manual
+        formNuevoRol.querySelector('button[type="submit"]').addEventListener('click', function(e) {
+            e.preventDefault();
+            const nombre = formNuevoRol.querySelector('[name="nombre"]').value.trim();
+            const centro = formNuevoRol.querySelector('[name="centro_costo"]').value.trim();
+            if (!nombre) return alert('El campo Nombre es obligatorio.');
+            // Puedes agregar más validaciones aquí
+            nuevoRolDirty = false;
+            formNuevoRol.submit();
+        });
+    }
+
+</script>
+</script>

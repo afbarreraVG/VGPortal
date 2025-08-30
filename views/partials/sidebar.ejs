@@ -1,0 +1,37 @@
+<nav id="sidebar" class="bg-dark vh-100 p-3">
+  <a href="/welcome">
+    <img src="/img/LogoVG.png" alt="Vierge Group Logo" style="max-width:220px; margin-bottom:10px; background:white; border-radius:10px; box-shadow:0 2px 8px #ccc;">
+  </a>
+  <ul class="nav flex-column">
+    <% let rolNombre = '';
+       if (user && user.role && typeof user.role === 'object' && user.role.nombre) {
+         rolNombre = user.role.nombre;
+       } else if (user && user.rol_obj && user.rol_obj.nombre) {
+         rolNombre = user.rol_obj.nombre;
+       } else if (user && user.role && typeof user.role === 'string') {
+         rolNombre = user.role;
+       }
+    %>
+    <% if (rolNombre === 'Administrador') { %>
+      <li class="nav-item"><a class="nav-link" href="/users">Administración de Usuarios</a></li>
+    <li class="nav-item">
+      <a class="nav-link" href="/roles_nuevo?view=list">Roles</a>
+    </li>
+      <li class="nav-item"><a class="nav-link" href="/projects">Gestión de Proyectos</a></li>
+      <li class="nav-item"><a class="nav-link" href="/asignaciones">Asignar Usuarios a Proyectos</a></li>
+      <li class="nav-item"><a class="nav-link" href="/timesheet">Mi Timesheet</a></li>
+  <% } else if (rolNombre === 'Gerente de proyectos' || rolNombre === 'Director') { %>
+      <li class="nav-item"><a class="nav-link" href="/projects">Gestión de Proyectos</a></li>
+      <li class="nav-item"><a class="nav-link" href="/asignaciones">Asignar Usuarios a Proyectos</a></li>
+      <li class="nav-item"><a class="nav-link" href="/timesheet">Mi Timesheet</a></li>
+  <% } else if (rolNombre === 'Estandar') { %>
+      <li class="nav-item"><a class="nav-link" href="/timesheet">Mi Timesheet</a></li>
+    <% } %>
+  </ul>
+  <div class="mt-auto">
+    <div class="text-white mb-3 text-center" style="font-size:1.1em;">
+      <i class="bi bi-person-circle"></i> <strong><%= user?.username || '' %></strong>
+    </div>
+    <a href="/logout" class="btn btn-secondary w-100">Cerrar Sesión</a>
+  </div>
+</nav>

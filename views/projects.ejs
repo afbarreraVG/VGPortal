@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Proyectos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="d-flex">
+    <%- include('partials/sidebar', { user: user }) %>
+    <main class="p-4 w-100">
+        <h2>Gestión de Proyectos</h2>
+        <a href="/projects/new" class="btn btn-success mb-3">Registrar nuevo proyecto</a>
+        <form class="row g-3 mb-3" method="GET" action="/projects">
+            <div class="col-md-4">
+                <input type="text" name="filtro" class="form-control" placeholder="Filtrar por nombre o código" value="<%= typeof filtro !== 'undefined' ? filtro : '' %>">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary">Filtrar</button>
+            </div>
+        </form>
+        <table class="table table-bordered table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Código</th>
+                    <th>Nombre</th>
+                    <th>Cliente</th>
+                        <th>Valor total del proyecto</th>
+                    <th>Margen objetivo (%)</th>
+                    <th>Valor ganado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% projects.forEach(function(project) { %>
+                <tr>
+                    <td><%= project.codigo %></td>
+                    <td><%= project.nombre %></td>
+                    <td><%= project.cliente %></td>
+                    <td><%= project.valor_total %></td>
+                    <td><%= project.margen_objetivo %></td>
+                    <td><%= project.valor_ganado ? project.valor_ganado.toFixed(2) : ((project.budget_total * (project.margen_objetivo/100)).toFixed(2)) %></td>
+                    <td>
+                        <a href="/projects/<%= project._id %>" class="btn btn-info btn-sm">Detalle</a>
+                        <a href="/projects/edit/<%= project._id %>" class="btn btn-warning btn-sm">Editar</a>
+                        <form action="/projects/delete/<%= project._id %>" method="POST" style="display:inline;">
+                            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('¿Está seguro de eliminar este proyecto?');">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </main>
+</div>
+</body>
+</html>

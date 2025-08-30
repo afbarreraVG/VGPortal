@@ -1,0 +1,329 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Timesheet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        body { background: #f5f7fa; color: #222; font-family: 'Segoe UI', Arial, sans-serif; }
+        .wrap { max-width: 1200px; margin: 28px auto; padding: 0 16px; }
+        .card { background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.08); border: 1px solid #e3e7ee; }
+        .card-header { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid #e3e7ee; }
+        .title { font-size: 22px; font-weight: 700; letter-spacing:.2px; }
+        .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+        label { font-size: 13px; color: #888; }
+        .control { display:flex; flex-direction:column; gap:6px; }
+        .control input[type="month"], .control select { background:#f5f7fa; color:#222; border:1px solid #e3e7ee; border-radius:10px; padding:10px 12px; min-width: 170px; outline:none; }
+        .btn { border:1px solid #e3e7ee; background: #f5f7fa; color: #222; padding:10px 14px; border-radius: 12px; cursor:pointer; font-weight:600; letter-spacing:.2px; transition: transform .05s ease, background .15s ease, border-color .15s ease, opacity .2s ease; }
+        .btn[disabled] { opacity:.5; cursor:not-allowed; }
+        .btn:hover:not([disabled]) { background: #e3e7ee; }
+        .btn-accent { background: #e3e7ee; color:#2b5fb7; }
+        .btn-good { background: #e3f7ee; color:#1a8b4c; }
+        .btn-warn { background: #fff7e3; color:#9b6a09; }
+        .btn-danger { background: #ffe3e3; color:#a53030; }
+        .badge { display:inline-flex; gap:6px; align-items:center; padding:6px 10px; border-radius: 999px; border:1px solid #e3e7ee; background:#f5f7fa; color:#888; }
+        .table-wrap { overflow:auto; }
+        table { width: 100%; border-collapse: separate; border-spacing:0; min-width: 860px; }
+        thead th { position: sticky; top:0; z-index: 3; background: #f5f7fa; color: #222; }
+        th, td { border-bottom:1px solid #e3e7ee; padding:10px 10px; text-align:center; }
+        tbody tr:hover td { background: #f0f4fa; }
+        .sticky-col { position: sticky; left:0; z-index: 2; background: #fff; text-align:left; }
+        .sticky-col .proj-cell { display:flex; align-items:center; gap:8px; }
+        .proj-select { width: 260px; background:#f5f7fa; color:#222; border:1px solid #e3e7ee; border-radius:10px; padding:8px 10px; }
+        .hours { width: 80px; text-align:center; background:#f5f7fa; color:#222; border:1px solid #e3e7ee; border-radius:10px; padding:8px 8px; }
+        .hours.invalid { outline: 2px solid #a53030; background: #ffe3e3; }
+        tfoot td { background:#f5f7fa; color:#222; font-weight:700; position: sticky; bottom: 0; z-index: 1; }
+        .hint { font-size: 13px; color: #888; margin: 10px 0 0; }
+        .danger { color: #a53030; }
+        .row-actions { display:flex; gap:8px; justify-content:center; }
+        .footer { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; border-top:1px solid #e3e7ee; }
+        .kpis { display:flex; gap:10px; flex-wrap:wrap; }
+        .kpi { padding:8px 12px; background:#f5f7fa; border:1px solid #e3e7ee; border-radius:10px; font-size:13px; color:#888; }
+    </style>
+</head>
+<body>
+<div class="d-flex">
+    <%- include('partials/sidebar', { user: user }) %>
+    <main class="p-4 w-100">
+        <div class="wrap">
+            <div class="card" role="region" aria-label="Timesheet por bloques de 8 días">
+                <div class="card-header">
+                    <div class="title">Timesheet (bloques de 8 días)</div>
+                    <div class="controls">
+                        <div class="control">
+                            <label for="month">Mes</label>
+                            <input id="month" type="month" />
+                        </div>
+                        <div class="control">
+                            <label>Bloque visible</label>
+                            <div class="badge" id="blockMeta">Bloque 1/4 • Días 1–8</div>
+                        </div>
+                        <button class="btn btn-accent" id="prevBtn" aria-label="Anterior 8 días">⟵ Anterior 8</button>
+                        <button class="btn btn-accent" id="nextBtn" aria-label="Siguiente 8 días">Siguiente 8 ⟶</button>
+                        <button class="btn btn-good" id="addProjectBtn">＋ Agregar proyecto</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table aria-describedby="helperText">
+                        <thead>
+                            <tr id="headerRow">
+                                <th class="sticky-col">Proyecto</th>
+                                <!-- días dinámicos -->
+                            </tr>
+                        </thead>
+                        <tbody id="tbody">
+                            <!-- filas de proyectos dinámicas -->
+                        </tbody>
+                        <tfoot>
+                            <tr id="totalsRow">
+                                <td class="sticky-col">Total por día</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="footer">
+                    <div>
+                        <div id="helperText" class="hint">Use los botones de navegación para capturar el mes en bloques de 8 días. La suma total por día no puede superar <strong>24h</strong> considerando todos los proyectos.</div>
+                        <div id="warnText" class="hint danger" aria-live="polite"></div>
+                    </div>
+                    <div>
+                        <button class="btn" id="saveBtn">💾 Guardar borrador</button>
+                        <button class="btn btn-warn" id="submitBtn">🚀 Enviar a autorización</button>
+                    </div>
+                </div>
+                <div class="footer">
+                    <div class="kpis">
+                        <div class="kpi"><strong>Total general:</strong> <span id="grandTotal">0.00</span> h</div>
+                        <div class="kpi"><strong>Proyectos:</strong> <span id="projCount">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <template id="rowTemplate">
+            <tr>
+                <td class="sticky-col">
+                    <div class="proj-cell">
+                        <select class="proj-select" aria-label="Seleccionar proyecto">
+                            <option value="" selected disabled>Seleccione un proyecto…</option>
+                        </select>
+                        <div class="row-actions">
+                            <button class="btn btn-danger removeRowBtn" title="Eliminar proyecto">✕</button>
+                        </div>
+                    </div>
+                </td>
+                <!-- celdas de horas dinámicas -->
+            </tr>
+        </template>
+        <script>
+            // --- Datos de proyectos desde backend ---
+            const PROJECTS = JSON.parse('<%- proyectosJS %>');
+            console.log('PROYECTOS PARA TIMESHEET:', PROJECTS);
+            // --- Estado en memoria ---
+            const state = {
+                month: null,
+                blockIndex: 0,
+                daysInMonth: [],
+                blocks: 0,
+                visibleDays: [],
+                rows: [],
+            };
+            const monthInput = document.getElementById('month');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const addProjectBtn = document.getElementById('addProjectBtn');
+            const headerRow = document.getElementById('headerRow');
+            const tbody = document.getElementById('tbody');
+            const totalsRow = document.getElementById('totalsRow');
+            const blockMeta = document.getElementById('blockMeta');
+            const warnText = document.getElementById('warnText');
+            const grandTotalEl = document.getElementById('grandTotal');
+            const projCountEl = document.getElementById('projCount');
+            const saveBtn = document.getElementById('saveBtn');
+            const submitBtn = document.getElementById('submitBtn');
+            // Utils
+            const pad = (n) => String(n).padStart(2, '0');
+            const uid = () => Math.random().toString(36).slice(2, 10);
+            function initMonth(value) {
+                state.month = value;
+                const [y, m] = value.split('-').map(Number);
+                const days = new Date(y, m, 0).getDate();
+                state.daysInMonth = Array.from({ length: days }, (_, i) => i + 1);
+                state.blocks = Math.ceil(days / 8);
+                state.blockIndex = 0;
+                computeVisibleDays();
+                renderHeaders();
+                renderTotalsRow();
+                renderBody();
+                updateMeta();
+                updateTotals();
+            }
+            function computeVisibleDays() {
+                const start = state.blockIndex * 8;
+                const end = start + 8;
+                state.visibleDays = state.daysInMonth.slice(start, end);
+            }
+            function renderHeaders() {
+                while (headerRow.children.length > 1) headerRow.removeChild(headerRow.lastChild);
+                state.visibleDays.forEach((d) => {
+                    const th = document.createElement('th');
+                    th.textContent = d;
+                    th.setAttribute('data-day', d);
+                    headerRow.appendChild(th);
+                });
+                const thTotal = document.createElement('th');
+                thTotal.textContent = 'Total proyecto (bloque)';
+                headerRow.appendChild(thTotal);
+            }
+            function renderTotalsRow() {
+                while (totalsRow.children.length > 1) totalsRow.removeChild(totalsRow.lastChild);
+                state.visibleDays.forEach((d) => {
+                    const td = document.createElement('td');
+                    td.textContent = '0.00';
+                    td.setAttribute('data-day-total', d);
+                    totalsRow.appendChild(td);
+                });
+                const tdGrand = document.createElement('td');
+                tdGrand.textContent = '—';
+                totalsRow.appendChild(tdGrand);
+            }
+            function renderBody() {
+                tbody.innerHTML = '';
+                state.rows.forEach((row) => tbody.appendChild(createRowElement(row)));
+                updateCounts();
+            }
+            function createRowElement(row) {
+                const tpl = document.getElementById('rowTemplate');
+                const tr = tpl.content.firstElementChild.cloneNode(true);
+                const select = tr.querySelector('select.proj-select');
+                // Populate select
+                for (const p of PROJECTS) {
+                    const opt = document.createElement('option');
+                    opt.value = p._id; opt.textContent = p.nombre;
+                    if (row.projectId === p._id) opt.selected = true;
+                    select.appendChild(opt);
+                }
+                select.addEventListener('change', (e) => {
+                    row.projectId = e.target.value || null;
+                });
+                // Hours cells
+                state.visibleDays.forEach((d) => {
+                    const td = document.createElement('td');
+                    const input = document.createElement('input');
+                    input.type = 'number'; input.min = '0'; input.max = '24'; input.step = '0.25';
+                    input.className = 'hours';
+                    input.inputMode = 'decimal';
+                    input.value = (row.hours?.[d] ?? '').toString();
+                    input.setAttribute('aria-label', `Horas del día ${d} para el proyecto seleccionado`);
+                    input.addEventListener('input', () => {
+                        const v = input.value === '' ? '' : Math.max(0, Math.min(24, Number(input.value)));
+                        if (v === '') delete row.hours[d]; else row.hours[d] = v;
+                        updateTotals();
+                    });
+                    td.appendChild(input);
+                    tr.appendChild(td);
+                });
+                // Row total cell
+                const tdTotal = document.createElement('td');
+                tdTotal.textContent = '0.00';
+                tdTotal.setAttribute('data-row-total', row.id);
+                tr.appendChild(tdTotal);
+                // Remove row
+                tr.querySelector('.removeRowBtn').addEventListener('click', () => {
+                    state.rows = state.rows.filter(r => r.id !== row.id);
+                    renderBody();
+                    updateTotals();
+                });
+                return tr;
+            }
+            function addProjectRow() {
+                const row = { id: uid(), projectId: '', hours: {} };
+                state.rows.push(row);
+                tbody.appendChild(createRowElement(row));
+                updateCounts();
+                updateTotals();
+            }
+            function updateCounts() {
+                projCountEl.textContent = state.rows.length;
+            }
+            function updateMeta() {
+                const totalBlocks = state.blocks;
+                const i = state.blockIndex + 1;
+                const a = state.visibleDays[0];
+                const b = state.visibleDays[state.visibleDays.length - 1];
+                blockMeta.textContent = `Bloque ${i}/${totalBlocks} • Días ${a}–${b}`;
+                prevBtn.disabled = state.blockIndex === 0;
+                nextBtn.disabled = state.blockIndex >= totalBlocks - 1;
+            }
+            function getDaySumAcrossProjects(day) {
+                return state.rows.reduce((sum, r) => sum + (Number(r.hours?.[day]) || 0), 0);
+            }
+            function updateTotals() {
+                warnText.textContent = '';
+                let grand = 0;
+                state.visibleDays.forEach((d) => {
+                    const total = getDaySumAcrossProjects(d);
+                    const cell = totalsRow.querySelector(`[data-day-total="${d}"]`);
+                    if (cell) cell.textContent = total.toFixed(2);
+                    if (total > 24) warnText.textContent = `⚠️ El total del día ${d} supera 24h (${total.toFixed(2)}h).`;
+                });
+                Array.from(tbody.children).forEach((tr, idx) => {
+                    const row = state.rows[idx];
+                    let subtotal = 0;
+                    state.visibleDays.forEach((d, colIdx) => {
+                        const input = tr.children[1 + colIdx].querySelector('input.hours');
+                        const v = Number(row.hours?.[d]) || 0;
+                        subtotal += v;
+                        const dayTotal = getDaySumAcrossProjects(d);
+                        if (dayTotal > 24 && v > 0) input.classList.add('invalid'); else input.classList.remove('invalid');
+                    });
+                    const totalCell = tr.querySelector(`[data-row-total="${row.id}"]`);
+                    if (totalCell) totalCell.textContent = subtotal.toFixed(2);
+                    grand += subtotal;
+                });
+                grandTotalEl.textContent = grand.toFixed(2);
+            }
+            function switchBlock(delta) {
+                const next = state.blockIndex + delta;
+                if (next < 0 || next >= state.blocks) return;
+                state.blockIndex = next;
+                computeVisibleDays();
+                renderHeaders();
+                renderTotalsRow();
+                renderBody();
+                updateMeta();
+                updateTotals();
+            }
+            function serializeTimesheet() {
+                const payload = {
+                    month: state.month,
+                    blockIndex: state.blockIndex,
+                    projects: state.rows.map(r => ({ projectId: r.projectId, hours: state.visibleDays.map(d => ({ day: d, hours: Number(r.hours?.[d]) || 0 })) })),
+                };
+                return payload;
+            }
+            prevBtn.addEventListener('click', () => switchBlock(-1));
+            nextBtn.addEventListener('click', () => switchBlock(1));
+            addProjectBtn.addEventListener('click', addProjectRow);
+            saveBtn.addEventListener('click', () => {
+                const payload = serializeTimesheet();
+                alert('✅ Borrador guardado (simulado).');
+            });
+            submitBtn.addEventListener('click', () => {
+                const payload = serializeTimesheet();
+                alert('🚀 Enviado a autorización (simulado).');
+            });
+            (function init() {
+                const now = new Date();
+                const ym = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+                monthInput.value = ym;
+                initMonth(ym);
+                addProjectRow();
+                monthInput.addEventListener('change', (e) => initMonth(e.target.value));
+            })();
+        </script>
+    </main>
+</div>
+</body>
