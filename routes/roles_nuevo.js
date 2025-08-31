@@ -1,6 +1,7 @@
 
 const express = require('express');
 const router = express.Router();
+router.use(express.json());
 const { ObjectId } = require('mongodb');
 
 // Borrar rol por id
@@ -47,36 +48,68 @@ router.get('/', requireAdminOrManager, async (req, res) => {
 // Aquí puedes agregar endpoints para CRUD si lo necesitas
 // Editar rol por año y costo USD
 router.post('/edit/:id', requireAdminOrManager, async (req, res) => {
-    const { nombre, anio, costo_usd, estado } = req.body;
+    const { nombre, anio, costo_usd, permisos } = req.body;
     const id = req.params.id;
-    if (!nombre || !anio || !costo_usd || !estado) {
-        return res.render('roles_nuevo', { user: req.session.user, roles: [], error: 'Todos los campos son obligatorios.' });
+    let roles = [];
+    // LOG: Imprimir datos recibidos
+    if (typeof process !== 'undefined' && process.stdout) {
+        console.log('POST /roles_nuevo/edit/' + id + ' - req.body:', req.body);
     }
-    const costo = parseFloat(costo_usd);
-    if (isNaN(costo) || costo < 0) {
-        return res.render('roles_nuevo', { user: req.session.user, roles: [], error: 'El costo debe ser un número positivo.' });
+    try {
+        const anioNum = parseInt(anio);
+        const costo = parseFloat(costo_usd);
+        // LOG: Imprimir datos de validación
+        if (typeof process !== 'undefined' && process.stdout) {
+            console.log('Validando:', { nombre, anio, anioNum, costo_usd, costo, permisos });
+        }
+        if (!nombre || !anio || !costo_usd || !permisos || isNaN(anioNum) || isNaN(costo) || anioNum < 2000 || anioNum > 2100 || costo < 0) {
+            roles = await req.app.locals.db.collection('roles').find().toArray();
+            let errorMsg = 'Todos los campos son obligatorios y deben ser válidos.';
+            if (isNaN(anioNum) || anioNum < 2000 || anioNum > 2100) errorMsg = 'El año debe ser un número entre 2000 y 2100.';
+            else if (isNaN(costo) || costo < 0) errorMsg = 'El costo debe ser un número positivo.';
+            else if (!permisos) errorMsg = 'Debes seleccionar al menos un permiso.';
+            // LOG: Imprimir error de validación
+            if (typeof process !== 'undefined' && process.stdout) {
+                console.log('Error de validación:', errorMsg);
+            }
+            return res.render('roles_nuevo_list', { user: req.session.user, roles, error: errorMsg });
+        }
+        // Validar unicidad rol + año (excluyendo el actual)
+        const exists = await req.app.locals.db.collection('roles').findOne({ nombre, anio: anioNum, _id: { $ne: new ObjectId(id) } });
+        if (exists) {
+            roles = await req.app.locals.db.collection('roles').find().toArray();
+            if (typeof process !== 'undefined' && process.stdout) {
+                console.log('Error: Ya existe un rol con ese nombre y año.');
+            }
+            return res.render('roles_nuevo_list', { user: req.session.user, roles, error: 'Ya existe un rol con ese nombre y año.' });
+        }
+        // Actualizar rol
+        await req.app.locals.db.collection('roles').updateOne(
+            { _id: new ObjectId(id) },
+            { $set: {
+                nombre,
+                anio: anioNum,
+                costo_usd: costo,
+                permisos: Array.isArray(permisos) ? permisos : [permisos],
+                actualizado_por: req.session.user.username,
+                updated_at: new Date()
+            }}
+        );
+        if (typeof process !== 'undefined' && process.stdout) {
+            console.log('Rol actualizado correctamente:', { id, nombre, anioNum, costo, permisos });
+        }
+        return res.redirect('/roles');
+    } catch (err) {
+        roles = await req.app.locals.db.collection('roles').find().toArray();
+        if (typeof process !== 'undefined' && process.stdout) {
+            console.error('Error al actualizar el rol:', err);
+        }
+        return res.render('roles_nuevo_list', { user: req.session.user, roles, error: 'Error al actualizar el rol.' });
     }
-    // Validar unicidad rol + año (excluyendo el actual)
-    const exists = await req.app.locals.db.collection('roles').findOne({ nombre, anio: parseInt(anio), _id: { $ne: new ObjectId(id) } });
-    if (exists) {
-        return res.render('roles_nuevo', { user: req.session.user, roles: [], error: 'Ya existe un rol con ese nombre y año.' });
-    }
-    await req.app.locals.db.collection('roles').updateOne(
-        { _id: new ObjectId(id) },
-        { $set: {
-            nombre,
-            anio: parseInt(anio),
-            costo_usd: costo,
-            estado,
-            actualizado_por: req.session.user.username,
-            updated_at: new Date()
-        }}
-    );
-    res.redirect('/roles_nuevo');
 });
 // Crear rol por año con costo USD
 router.post('/create', requireAdminOrManager, async (req, res) => {
-    const { nombre, anio, costo_usd, estado } = req.body;
+    const { nombre, anio, costo_usd, permisos } = req.body;
     if (typeof process !== 'undefined' && process.stdout) {
         console.log('POST /roles/create - req.body:', req.body);
     }
@@ -86,16 +119,17 @@ router.post('/create', requireAdminOrManager, async (req, res) => {
     const anioNum = parseInt(anio);
     const costo = parseFloat(costo_usd);
         if (typeof process !== 'undefined' && process.stdout) {
-            console.log('Validando datos:', { nombre, anio, anioNum, costo_usd, costo, estado });
+            console.log('Validando datos:', { nombre, anio, anioNum, costo_usd, costo, permisos });
         }
-        if (!nombre || !anio || !costo_usd || !estado || isNaN(anioNum) || isNaN(costo) || anioNum < 2000 || anioNum > 2100 || costo < 0) {
+        if (!nombre || !anio || !costo_usd || !permisos || isNaN(anioNum) || isNaN(costo) || anioNum < 2000 || anioNum > 2100 || costo < 0) {
             if (typeof process !== 'undefined' && process.stdout) {
-                console.log('Validación fallida:', { nombre, anio, anioNum, costo_usd, costo, estado });
+                console.log('Validación fallida:', { nombre, anio, anioNum, costo_usd, costo, permisos });
             }
             roles = await req.app.locals.db.collection('roles').find().toArray();
             let errorMsg = 'Todos los campos son obligatorios y deben ser válidos.';
             if (isNaN(anioNum) || anioNum < 2000 || anioNum > 2100) errorMsg = 'El año debe ser un número entre 2000 y 2100.';
             else if (isNaN(costo) || costo < 0) errorMsg = 'El costo debe ser un número positivo.';
+            else if (!permisos) errorMsg = 'Debes seleccionar al menos un permiso.';
             return res.render('roles_nuevo', { user: req.session.user, roles, error: errorMsg });
         }
         // Validar unicidad rol + año
@@ -108,7 +142,8 @@ router.post('/create', requireAdminOrManager, async (req, res) => {
             nombre,
             anio: anioNum,
             costo_usd: costo,
-            estado,
+            estado: 'Activo',
+            permisos: Array.isArray(permisos) ? permisos : [permisos],
             creado_por: req.session.user.username,
             created_at: new Date(),
             updated_at: new Date()
@@ -117,7 +152,8 @@ router.post('/create', requireAdminOrManager, async (req, res) => {
             console.log('Insertando nuevo rol:', nuevoRol);
         }
     await req.app.locals.db.collection('roles').insertOne(nuevoRol);
-    res.redirect('/roles_nuevo?view=list');
+    roles = await req.app.locals.db.collection('roles').find().toArray();
+    res.render('roles_nuevo_list', { user: req.session.user, roles, success: 'Rol creado exitosamente.' });
     } catch (err) {
         if (typeof process !== 'undefined' && process.stdout) {
             console.error('Error al guardar el rol:', err);

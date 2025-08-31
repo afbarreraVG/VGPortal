@@ -16,6 +16,7 @@ let db;
 
 // Middleware
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.json());
 app.use(session({
     secret: 'secret-key',
     resave: false,
