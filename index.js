@@ -42,6 +42,8 @@ app.set('view engine', 'ejs');
 app.use(express.static('public'));
 
 // Rutas
+// Dashboard temporal en construcción
+app.use('/dashboard', require('./routes/dashboard'));
 // Importante: la ruta /projects/new debe ir antes que /projects/:id
 
 // Crear proyecto

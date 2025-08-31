@@ -138,6 +138,11 @@
                 return;
             }
             this.action = '/roles_nuevo/edit/' + id;
+            // Mover el foco al botón 'Crear nuevo rol' tras cerrar el modal
+            setTimeout(function() {
+                var btn = document.querySelector('button[data-bs-target="#addRoleModal"]');
+                if (btn) btn.focus();
+            }, 500);
         });
         </script>
         <!-- Modal Agregar Rol -->
